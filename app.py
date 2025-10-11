@@ -6,7 +6,7 @@ import time
 from googletrans import Translator
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
-cred = credentials.Certificate("C:\Users\aki-a\KITHackathon2025\feelingdb-firebase-adminsdk-fbsvc-21e7507e6b.json")
+cred = credentials.Certificate(r"C:\Users\aki-a\KITHackathon2025\feelingdb-firebase-adminsdk-fbsvc-21e7507e6b.json")
 firebase_admin.initialize_app(cred)
 db = firestore.client()
 
@@ -30,7 +30,7 @@ def analyze_register_sentiment(jpn_text_input):
         }
         
         collection_id = 'sentiment_analysis'
-        doc_ref = db.collecton(collection_id).add(register_data)
+        doc_ref = db.collection(collection_id).add(register_data)
         print(f"登録済み")
         print(f"翻訳後: {translated_text}")
         print(f"スコア: {register_data['compound_score']:.2f}")
