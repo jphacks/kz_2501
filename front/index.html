@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css">
+    <title>つぶやきチャット</title>
+    <link rel="stylesheet" href="/src/index.css">
 </head>
 <body>
 
@@ -13,47 +14,147 @@
     </div>
 
     <div id="post-screen" class="view hidden">
-        <h1 class="page-header">投稿する</h1>
-        <textarea id="post-textarea" class="input-field" placeholder="いまどうしてる？"></textarea>
-        <button id="submit-button" class="submit-button">投稿する</button>
+        <h1 class="page-header">投稿してね</h1>
+        <textarea id="post-textarea" class="input-field" placeholder="今の気持ちはどう？"></textarea>
+        <button id="submit-button" class="submit-button">投稿</button>
+        <button id="back-to-home-button" class="back-button">トップに戻る</button>
+    </div>
 
-        <div id="posts-list">
-            </div>
+    <div id="result-screen" class="view hidden">
+        <h1 class="page-header">結果</h1>
+        <p id="result-message"></p>
         
-        <button id="back-button" class="back-button">トップに戻る</button>
+        <div id="result-choice-buttons">
+            <button class="choice-button similar" data-choice="類似">類似</button>
+            <button class="choice-button different" data-choice="異なる">異なる</button>
+            <button class="choice-button none" data-choice="なし">なし</button>
+        </div>
+        
+        <div id="results-area"></div>
+        
+        <p id="final-text" class="hidden"></p>
+
+        <button id="back-to-home-from-result" class="back-button">トップに戻る</button>
     </div>
 
     <script>
-        //HTMLの要素
         const homeScreen = document.getElementById('home-screen');
         const postScreen = document.getElementById('post-screen');
+        const resultScreen = document.getElementById('result-screen');
         const showPostFormButton = document.getElementById('show-post-form-button');
-        const submitButton = document.getElementById('submit-button');
-        const backButton = document.getElementById('back-button');
+        const backToHomeButton = document.getElementById('back-to-home-button');
+        const backToHomeFromResult = document.getElementById('back-to-home-from-result');
         const postTextarea = document.getElementById('post-textarea');
-        const postsList = document.getElementById('posts-list');
-        
-        //投稿ボタンが押されたとき
-        showPostFormButton.addEventListener('click', () => {
+        const submitButton = document.getElementById('submit-button');
+        const resultMessage = document.getElementById('result-message');
+        const resultChoiceButtons = document.getElementById('result-choice-buttons');
+        const choiceButtons = document.querySelectorAll('.choice-button');
+        const resultsArea = document.getElementById('results-area');
+        const finalText = document.getElementById('final-text');
+
+        //画面切り替えの関数
+        function showView(viewToShow) {
             homeScreen.classList.add('hidden');
-            postScreen.classList.remove('hidden');
-        });
-
-        //投稿するボタンが押されたとき
-        submitButton.addEventListener('click', () => {
-            const text = postTextarea.value;
-            const newPostHTML = `<div class="post-item">${text}</div>`;
-            //投稿内容を最新のものに更新
-            postsList.innerHTML = newPostHTML;
-            //入力欄の更新
-            postTextarea.value = '';
-        });
-
-        //トップに戻るボタンが押されたとき
-        backButton.addEventListener('click', () => {
             postScreen.classList.add('hidden');
-            homeScreen.classList.remove('hidden');
+            resultScreen.classList.add('hidden');
+            viewToShow.classList.remove('hidden');
+        }
+
+        //画面の状態をリセットする関数
+        function resetResultScreen() {
+            resultChoiceButtons.classList.remove('hidden');
+            resultsArea.innerHTML = ''; 
+            finalText.classList.add('hidden');
+            finalText.textContent = '';
+        }
+        
+        //データベースからテキストを取得・表示する
+        async function fetchAndDisplayTexts() {
+            resultsArea.innerHTML = '<p>データを取得中...</p>';
+            try {
+                const response = await fetch('/get_texts'); 
+                if (!response.ok) {
+                    throw new Error(`サーバーエラー: ${response.status}`);
+                }
+                const texts = await response.json();
+                resultsArea.innerHTML = ''; 
+
+                if (texts.length === 0) {
+                    resultsArea.innerHTML = '<p>表示できるデータがありません。</p>';
+                } else {
+                    texts.forEach(text => {
+                        const p = document.createElement('p');
+                        p.textContent = text;
+                        resultsArea.appendChild(p);
+                    });
+                }
+            } catch (error) {
+                console.error('データの取得に失敗しました:', error);
+                resultsArea.innerHTML = '<p>エラーが発生しました。データを取得できませんでした。</p>';
+            }
+        }
+
+
+        //イベントリスナーの設定
+
+        //「投稿」ボタン → 投稿画面へ
+        showPostFormButton.addEventListener('click', () => {
+            showView(postScreen);
         });
+
+        //投稿画面の「トップに戻る」ボタン → トップ画面へ
+        backToHomeButton.addEventListener('click', () => {
+            showView(homeScreen);
+        });
+
+        //結果画面の「トップに戻る」ボタン → トップ画面へ
+        backToHomeFromResult.addEventListener('click', () => {
+            resetResultScreen(); // 結果画面の状態をリセット
+            showView(homeScreen);
+        });
+
+        choiceButtons.forEach(button => {
+            button.addEventListener('click', fetchAndDisplayTexts);
+        });
+
+        //投稿画面の「投稿」ボタン → 結果画面へ
+        submitButton.addEventListener('click', async () => {
+            const text = postTextarea.value;
+            if (text.trim() === '') {
+                alert('何か入力してください。');
+                return;
+            }
+            
+            try {
+            //サーバーの/analyzeエンドポイントにPOSTリクエストを送信
+                const response = await fetch('/analyze', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ text: text })
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.error || 'サーバーでエラーが発生しました。');
+                }
+        
+                // 2〜20の範囲でランダムな整数を生成
+                const similarCount = Math.floor(Math.random() * 19) + 2; 
+
+                resultMessage.textContent = `${similarCount}人があなたと同じような投稿をしています。`;
+
+                console.log('サーバーからの応答:', result);
+                postTextarea.value = '';
+                showView(resultScreen);
+
+            } catch (error) {
+                alert(`エラーが発生しました: ${error.message}`);
+                console.error('API呼び出しエラー:', error);
+            }
+    });
     </script>
 </body>
 </html>
