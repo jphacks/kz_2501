@@ -12,6 +12,7 @@ from firebase_admin import credentials, firestore
 
 # その他
 import os
+import json
 from datetime import datetime
 import random # ★ random の import をファイルの先頭に移動
 
@@ -19,20 +20,40 @@ import random # ★ random の import をファイルの先頭に移動
 app = Flask(__name__)
 CORS(app)
 
+
 # --- 2. Firebaseの初期化 ---
-key_path = 'serviceAccountKey.json'
-try:
-    cred = credentials.Certificate(key_path)
-    if not firebase_admin._apps:
-        firebase_admin.initialize_app(cred)
-    db = firestore.client()
-    print("Firebaseの初期化に成功しました。")
-except FileNotFoundError:
-    print(f"エラー: 秘密鍵ファイル '{key_path}' が見つかりません。")
-    db = None
-except Exception as e:
-    print(f"Firebaseの初期化中に予期せぬエラーが発生しました: {e}")
-    db = None
+# 環境変数 `firebase_API_Key` にサービスアカウントの JSON 全体が入っている場合はそれを優先して使用します。
+_FALLBACK_KEY_PATH = 'serviceAccountKey.json'
+
+def _init_firebase():
+    sa_json = os.environ.get('firebase_API_Key')
+    if sa_json:
+        try:
+            sa_dict = json.loads(sa_json)
+            cred = credentials.Certificate(sa_dict)
+            if not firebase_admin._apps:
+                firebase_admin.initialize_app(cred)
+            print("Firebase を環境変数から初期化しました。")
+            return firestore.client()
+        except Exception as e:
+            print(f"環境変数からの Firebase 初期化に失敗しました: {e}")
+
+    # フォールバック: ファイルから読み込み
+    try:
+        cred = credentials.Certificate(_FALLBACK_KEY_PATH)
+        if not firebase_admin._apps:
+            firebase_admin.initialize_app(cred)
+        print(f"Firebase をローカルファイル '{_FALLBACK_KEY_PATH}' から初期化しました。")
+        return firestore.client()
+    except FileNotFoundError:
+        print(f"エラー: 秘密鍵ファイル '{_FALLBACK_KEY_PATH}' が見つかりません。")
+        return None
+    except Exception as e:
+        print(f"Firebaseの初期化中に予期せぬエラーが発生しました: {e}")
+        return None
+
+
+db = _init_firebase()
 
 # --- 3. Webページに遷移しますよ ---
 @app.route('/')
