@@ -1,35 +1,67 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import { useState } from 'react';
+import './App.css'; // あればApp.cssを読み込む。なければindex.cssだけでOK
 
 function App() {
-  const [count, setCount] = useState(0)
+  // 1. 現在どちらの画面を表示しているかを管理する state ('input' or 'display')
+  const [currentView, setCurrentView] = useState('input');
 
+  // 2. テキスト入力欄の中身を管理する state
+  const [inputText, setInputText] = useState('');
+
+  // 3. 表示画面に表示する内容を管理する state
+  const [postContent, setPostContent] = useState('');
+
+  // 「この内容で投稿する」ボタンが押された時の処理
+  const handlePost = () => {
+    setPostContent(inputText); // 表示する内容をセット
+    setCurrentView('display');   // 表示画面に切り替え
+  };
+
+  // 「入力画面に戻る」ボタンが押された時の処理
+  const showInputView = () => {
+    setInputText('');        // 入力欄をリセット
+    setCurrentView('input'); // 入力画面に切り替え
+  };
+
+  // returnの中が、実際に画面に表示される内容
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    <div className="app-container">
+
+      {/* ===== 入力画面 ===== */}
+      {currentView === 'input' && (
+        <div id="input-view">
+          <h1>投稿画面</h1>
+          <textarea
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            placeholder="いまどうしてる？"
+            className="input-field"
+          />
+          
+          {/* inputTextに何か入力されている時だけ、投稿ボタンを表示する */}
+          {inputText.trim() !== '' && (
+            <div id="button-container">
+              <button onClick={handlePost} className="dynamic-button">
+                この内容で投稿する
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ===== 表示画面 ===== */}
+      {currentView === 'display' && (
+        <div id="display-view">
+          <h2>投稿内容</h2>
+          <p id="post-content">{postContent}</p>
+          <button id="back-button" onClick={showInputView}>
+            入力画面に戻る
+          </button>
+        </div>
+      )}
+
+    </div>
+  );
 }
 
-export default App
+export default App;
